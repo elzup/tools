@@ -13,6 +13,7 @@ import {
   faBoxOpen,
   faCalendarDay,
   faCog,
+  faCropSimple,
   faCalculator,
   faUserTie,
   faCarSide,
@@ -436,6 +437,11 @@ export const routings: RoutingGroup[] = [
         label: 'パーティクルライフ',
         path: '/particle-life',
       },
+      {
+        icon: faCropSimple,
+        label: '比率クロップ',
+        path: '/ratio-cropper',
+      },
     ],
   },
   {
@@ -546,6 +552,7 @@ export const secretRoutings: RoutingGroup[] = [
 
 // 新規ページを追加したらここの先頭にも path を足す (Recent セクション用、カテゴリと重複表示可)
 const recentPaths = [
+  '/ratio-cropper',
   '/wasm-library-distribution',
   '/particle-life',
   '/react-render-demo',
