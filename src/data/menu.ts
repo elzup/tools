@@ -9,6 +9,7 @@ import {
 import {
   type IconDefinition,
   faBowlingBall,
+  faRocket,
   faBoxes,
   faBoxOpen,
   faCalendarDay,
@@ -251,6 +252,11 @@ export const routings: RoutingGroup[] = [
   {
     label: 'Physics',
     routings: [
+      {
+        icon: faRocket,
+        label: '打ち出したらどこへ行く？',
+        path: '/launch-orbit',
+      },
       {
         icon: faStopCircle,
         label: 'ストロボ効果',
@@ -552,14 +558,13 @@ export const secretRoutings: RoutingGroup[] = [
 
 // 新規ページを追加したらここの先頭にも path を足す (Recent セクション用、カテゴリと重複表示可)
 const recentPaths = [
+  '/launch-orbit',
   '/ratio-cropper',
   '/wasm-library-distribution',
   '/particle-life',
   '/react-render-demo',
   '/secretary-problem',
   '/auth-flows',
-  '/wave-pool',
-  '/password-space',
 ]
 
 const flatRoutings = [...routings, ...secretRoutings].flatMap(
