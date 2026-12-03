@@ -35,7 +35,7 @@ const PikblMemoPage = () => {
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="default" />
         <meta name="apple-mobile-web-app-title" content={title} />
-        <meta name="description" content={description} />
+        <meta key="description" name="description" content={description} />
         <meta name="format-detection" content="telephone=no" />
         <meta name="mobile-web-app-capable" content="yes" />
         {/* <meta name="msapplication-config" content="/icons/browserconfig.xml" /> */}
@@ -56,17 +56,25 @@ const PikblMemoPage = () => {
         />
         {/* <link rel="shortcut icon" href="/favicon.ico" /> */}
 
-        <meta name="twitter:card" content="summary" />
+        <meta key="twitter:card" name="twitter:card" content="summary" />
         <meta name="twitter:url" content={url} />
-        <meta name="twitter:title" content={title} />
-        <meta name="twitter:description" content={description} />
+        <meta key="twitter:title" name="twitter:title" content={title} />
+        <meta
+          key="twitter:description"
+          name="twitter:description"
+          content={description}
+        />
         <meta name="twitter:image" content={imgUrl} />
         <meta name="twitter:creator" content="@anozon" />
-        <meta property="og:type" content="website" />
-        <meta property="og:title" content={title} />
-        <meta property="og:description" content={description} />
-        <meta property="og:site_name" content={title} />
-        <meta property="og:url" content={url} />
+        <meta key="og:type" property="og:type" content="website" />
+        <meta key="og:title" property="og:title" content={title} />
+        <meta
+          key="og:description"
+          property="og:description"
+          content={description}
+        />
+        <meta key="og:site_name" property="og:site_name" content={title} />
+        <meta key="og:url" property="og:url" content={url} />
         <meta property="og:image" content={imgUrl} />
       </Head>
       <Title>

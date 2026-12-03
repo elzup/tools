@@ -2,7 +2,8 @@ import { Container } from '@mui/material'
 import Head from 'next/head'
 import { useRouter } from 'next/router'
 import styled from 'styled-components'
-import { SITE_TAGLINE } from '../data/sites'
+import { PAGE_META, SITE_ORIGIN } from '../data/pageMeta'
+import { SITE_NAME, SITE_TAGLINE } from '../data/sites'
 import { ConfigProvider } from '../store'
 import type { WithChild } from '../types'
 import Footer, { type FooterMode } from './Footer'
@@ -37,6 +38,7 @@ const Layout = ({
         <title>{title}</title>
         <meta charSet="utf-8" />
         <meta name="viewport" content="initial-scale=1.0, width=device-width" />
+        {pageMetaTags(title, currentPath)}
       </Head>
 
       <Header currentPath={currentPath} />
@@ -56,6 +58,31 @@ const Layout = ({
       <Footer currentPath={currentPath} mode={footerMode} />
     </Wrap>
   )
+}
+
+// next/head は同じ key の tag を後勝ちで 1 つにする。ページ側で同じ key を書けば上書きできる (pikbl-memo 等)。
+// next/head の子は直接の要素である必要があるので、コンポーネントではなく配列を返す関数で展開する
+const pageMetaTags = (title: string, currentPath: string) => {
+  const meta = PAGE_META[currentPath]
+  const description = meta?.description ?? SITE_TAGLINE
+  const url = `${SITE_ORIGIN}${currentPath}`
+  return [
+    <meta key="description" name="description" content={description} />,
+    meta && (
+      <meta key="keywords" name="keywords" content={meta.tags.join(',')} />
+    ),
+    <link key="canonical" rel="canonical" href={url} />,
+    <meta key="og:type" property="og:type" content="website" />,
+    <meta key="og:site_name" property="og:site_name" content={SITE_NAME} />,
+    <meta key="og:title" property="og:title" content={title} />,
+    <meta
+      key="og:description"
+      property="og:description"
+      content={description}
+    />,
+    <meta key="og:url" property="og:url" content={url} />,
+    <meta key="twitter:card" name="twitter:card" content="summary" />,
+  ]
 }
 
 const Wrap = styled.div`

@@ -15,3 +15,5 @@ public/workbox-*.js.map
 
 # Meta archive
 meta_archive/
+# scripts/gen-sitemap.ts が build ごとに作る
+/public/sitemap.xml
