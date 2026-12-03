@@ -1,19 +1,27 @@
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { Typography } from '@mui/material'
 import Link from 'next/link'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import useKey from 'react-use/lib/useKey'
 import styled from 'styled-components'
 import {
+  type RoutingGroup,
   recentGroup,
   routings,
   secretRoutings,
   type Routing,
 } from '../data/menu'
+import { descriptionOf, matchesQuery, popularTags } from '../data/pageSearch'
+import { MenuSearch } from './MenuSearch'
+
+// タグ行が 2 行程度に収まる数
+const TAG_LIMIT = 14
 
 function MenuItem({ routing, opened }: { routing: Routing; opened: boolean }) {
+  // 長いラベルは 1 行で省略し、hover で説明を出す
+  const title = descriptionOf(routing.path) ?? routing.label
   return (
-    <div className="item">
+    <div className="item" title={title}>
       <FontAwesomeIcon icon={routing.icon} />
       {opened ? (
         <Typography>{routing.label}</Typography>
@@ -25,6 +33,14 @@ function MenuItem({ routing, opened }: { routing: Routing; opened: boolean }) {
     </div>
   )
 }
+
+const filterGroups = (groups: RoutingGroup[], query: string) =>
+  groups
+    .map((g) => ({
+      ...g,
+      routings: g.routings.filter((r) => matchesQuery(r, query)),
+    }))
+    .filter((g) => g.routings.length > 0)
 
 type Props = {
   currentPath: string
@@ -39,12 +55,38 @@ const Menu = ({ currentPath }: Props) => {
   const toggleSecret = () => setShowSecret((prev) => !prev)
   useKey('Alt', toggleSecret)
 
-  const allRoutings = showSecret
-    ? [...routings, ...secretRoutings, recentGroup]
-    : [...routings, recentGroup]
+  const [query, setQuery] = useState('')
+  const isFiltering = query.trim() !== ''
+
+  const baseGroups = useMemo(
+    () => (showSecret ? [...routings, ...secretRoutings] : routings),
+    [showSecret]
+  )
+  const tags = useMemo(
+    () =>
+      popularTags(
+        baseGroups.flatMap((g) => g.routings.map((r) => r.path)),
+        TAG_LIMIT
+      ),
+    [baseGroups]
+  )
+  // 絞り込み中は Recent を出さない (カテゴリ側と同じページが二重に並ぶため)
+  const allRoutings = isFiltering
+    ? filterGroups(baseGroups, query)
+    : [...baseGroups, recentGroup]
+  const hitCount = isFiltering
+    ? allRoutings.reduce((n, g) => n + g.routings.length, 0)
+    : null
 
   return (
     <nav>
+      <MenuSearch
+        query={query}
+        onChange={setQuery}
+        tags={tags}
+        hitCount={hitCount}
+      />
+      {hitCount === 0 && <Empty>「{query}」に合うページはありません</Empty>}
       <Style>
         {allRoutings.map((group) => (
           <div
@@ -97,11 +139,24 @@ const Style = styled.div`
     }
   }
 
+  > div {
+    min-width: 0;
+  }
+
   .item {
     display: flex;
     align-items: center;
     gap: 8px;
     padding: 4px 0;
+    min-width: 0;
+
+    a,
+    p {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
 
     svg {
       min-width: 1rem;
@@ -138,6 +193,12 @@ const Style = styled.div`
     border-radius: 8px;
     padding: 0.75rem;
   }
+`
+
+const Empty = styled.p`
+  font-size: 0.875rem;
+  opacity: 0.7;
+  margin: 0 0 1rem;
 `
 
 export default Menu
