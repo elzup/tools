@@ -39,6 +39,7 @@ import {
   faKeyboard,
   faLeaf,
   faLock,
+  faNetworkWired,
   faListOl,
   faMobileButton,
   faPaintBrush,
@@ -334,6 +335,11 @@ export const routings: RoutingGroup[] = [
     label: 'ComputerScience',
     routings: [
       {
+        icon: faNetworkWired,
+        label: 'NTP パケット構造',
+        path: '/ntp-packet',
+      },
+      {
         icon: faCode,
         label: 'React 再レンダー比較',
         path: '/react-render-demo',
@@ -558,13 +564,13 @@ export const secretRoutings: RoutingGroup[] = [
 
 // 新規ページを追加したらここの先頭にも path を足す (Recent セクション用、カテゴリと重複表示可)
 const recentPaths = [
+  '/ntp-packet',
   '/launch-orbit',
   '/ratio-cropper',
   '/wasm-library-distribution',
   '/particle-life',
   '/react-render-demo',
   '/secretary-problem',
-  '/auth-flows',
 ]
 
 const flatRoutings = [...routings, ...secretRoutings].flatMap(
