@@ -16,6 +16,7 @@ import {
   faCog,
   faCropSimple,
   faCalculator,
+  faDiceFive,
   faUserTie,
   faCarSide,
   faChartLine,
@@ -183,6 +184,11 @@ export const routings: RoutingGroup[] = [
   {
     label: 'Math',
     routings: [
+      {
+        icon: faDiceFive,
+        label: '4 すくみのサイコロ',
+        path: '/nontransitive-dice',
+      },
       {
         icon: faCalculator,
         label: 'Pi Lab Monte Carlo',
@@ -564,6 +570,7 @@ export const secretRoutings: RoutingGroup[] = [
 
 // 新規ページを追加したらここの先頭にも path を足す (Recent セクション用、カテゴリと重複表示可)
 const recentPaths = [
+  '/nontransitive-dice',
   '/ntp-packet',
   '/launch-orbit',
   '/ratio-cropper',
