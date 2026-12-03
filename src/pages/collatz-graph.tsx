@@ -2,8 +2,8 @@ import * as React from 'react'
 import Layout from '../components/Layout'
 
 const size = 100
-const title = 'モンテカルロ PI ラボ'
-const PiLab = () => {
+const title = 'コラッツの木'
+const CollatzGraph = () => {
   const [plots, setPlots] = React.useState<[number, number][]>([])
   const [subplots, setSubplots] = React.useState<[number, number][]>([])
   const ref = React.useRef<HTMLCanvasElement>(null)
@@ -82,4 +82,4 @@ const PiLab = () => {
   )
 }
 
-export default PiLab
+export default CollatzGraph
