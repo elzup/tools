@@ -248,6 +248,19 @@ export const PAGE_META: Record<string, PageMeta> = {
     tags: ['重力', '万有引力', '実験', 'ねじり秤', 'シミュレーション'],
   },
   // --- ComputerScience
+  '/binary-counter': {
+    description:
+      '木のブロックを欠け歯車と伝達ピニオンで回し、桁上がりで 2 進数を数える機構の 3D 再現',
+    tags: [
+      '2 進数',
+      'バイナリ',
+      'カウンター',
+      '桁上がり',
+      '歯車',
+      '機構',
+      '3D',
+    ],
+  },
   '/ntp-packet': {
     description:
       'NTP パケットと UDP / IP / Ethernet の構造をビット図と hex dump で対応づけて表示',

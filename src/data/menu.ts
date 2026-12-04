@@ -84,6 +84,7 @@ import {
   faStroopwafel,
   faTableCells,
   faTableCellsLarge,
+  faToggleOn,
   faUserTie,
   faWandSparkles,
   faWater,
@@ -374,6 +375,11 @@ export const routings: RoutingGroup[] = [
         path: '/ntp-packet',
       },
       {
+        icon: faToggleOn,
+        label: 'バイナリカウンター',
+        path: '/binary-counter',
+      },
+      {
         icon: faArrowsRotate,
         label: 'React 再レンダー',
         path: '/react-render-demo',
@@ -598,6 +604,7 @@ export const secretRoutings: RoutingGroup[] = [
 
 // 新規ページを追加したらここの先頭にも path を足す (Recent セクション用、カテゴリと重複表示可)
 const recentPaths = [
+  '/binary-counter',
   '/nontransitive-dice',
   '/ntp-packet',
   '/launch-orbit',
