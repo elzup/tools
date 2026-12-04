@@ -16,6 +16,7 @@
     "audit": "pnpm audit --audit-level=moderate",
     "init:wordlist": "ts-node scripts/init-wordlelist.ts",
     "type-check": "tsc",
+    "project-graph": "node scripts/project-graph/main.ts",
     "prepare": "lefthook install"
   },
   "dependencies": {
