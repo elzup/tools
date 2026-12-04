@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Project Visualize</title>
+<style>
+:root {
+  --bg: #14171c; --panel: #1d2128; --panel-2: #252a33; --line: #323944;
+  --text: #e6e9ee; --muted: #9aa3af; --accent: #7aa2f7; --accent-hover: #9bb8ff; --on-accent: #0d1117;
+  --warn: #fbbf24;
+}
+* { box-sizing: border-box }
+body {
+  margin: 0; height: 100vh; background: var(--bg); color: var(--text);
+  font: 13px/1.5 system-ui, -apple-system, sans-serif;
+  display: grid; grid-template-columns: minmax(0, 1fr) 300px;
+}
+#stage { position: relative; min-height: 0; overflow: hidden; background: #05060a }
+#canvas { display: block; cursor: crosshair; touch-action: none }
+#tip {
+  position: absolute; z-index: 5; max-width: 320px; pointer-events: none;
+  background: rgba(20, 23, 28, .96); border: 1px solid var(--line); border-radius: 8px;
+  padding: 8px 10px; box-shadow: 0 8px 24px rgba(0, 0, 0, .5); font-size: 12px;
+}
+#tip[hidden] { display: none }
+.tip-title { font-weight: 600; font-size: 13px; word-break: break-all }
+#tip dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 6px 0 0 }
+#tip dt { color: var(--muted) }
+#tip dd { margin: 0 }
+#side { border-left: 1px solid var(--line); padding: 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; background: var(--panel) }
+h1 { font-size: 15px; margin: 0 }
+#meta { margin: 2px 0 0; color: var(--text) }
+.muted { color: var(--muted) }
+.warn { color: var(--warn) }
+fieldset { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin: 0; display: grid; gap: 8px }
+legend { color: var(--muted); padding: 0 4px }
+label { display: flex; align-items: center; gap: 6px }
+.row { display: grid; grid-template-columns: 52px 1fr auto; gap: 6px; align-items: center }
+.row output { min-width: 28px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums }
+.ends { display: flex; justify-content: space-between; color: var(--muted); font-size: 11px; margin-top: -6px }
+input[type=range] { width: 100%; accent-color: var(--accent) }
+input[type=search] { background: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; font: inherit; width: 100% }
+button { background: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font: inherit; cursor: pointer }
+button:hover { background: var(--line); color: var(--text) }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px }
+button:disabled, button:disabled:hover { opacity: .45; cursor: default; background: var(--panel-2); color: var(--text) }
+.seg { display: flex }
+.seg button { flex: 1; border-radius: 0; margin-left: -1px }
+.seg button:first-child { border-radius: 6px 0 0 6px; margin-left: 0 }
+.seg button:last-child { border-radius: 0 6px 6px 0 }
+.seg button.is-on, .seg button.is-on:hover { background: var(--accent); color: var(--on-accent); border-color: var(--accent) }
+#search-results { display: grid; gap: 2px }
+#search-results:empty { display: none }
+.result { text-align: left; padding: 3px 6px; font-size: 12px; background: none; border-color: transparent; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.result:hover { background: var(--panel-2); color: var(--text) }
+p { margin: 0 }
+.swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px }
+.shape { display: inline-block; width: 10px; height: 10px; margin-right: 5px; vertical-align: -1px; background: #cbd5e1 }
+.shape.circle { border-radius: 50% }
+.shape.hollow { background: none; border: 1.5px solid #cbd5e1 }
+#legend ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 3px }
+.gradient { height: 10px; border-radius: 5px; background: linear-gradient(90deg, rgb(88, 86, 214), rgb(40, 178, 196), rgb(242, 190, 74), rgb(255, 92, 142)) }
+.gradient-axis { display: flex; justify-content: space-between; color: var(--muted); font-size: 11px; margin-bottom: 6px }
+.file-input { display: grid; gap: 4px; color: var(--muted) }
+.file-input input { color: var(--muted); font: inherit; max-width: 100% }
+@media (max-width: 720px) {
+  body { grid-template-columns: 1fr; grid-template-rows: 70vh auto; height: auto }
+  #side { border-left: none; border-top: 1px solid var(--line) }
+}
+</style>
+</head>
+<body>
+<section id="stage">
+  <canvas id="canvas"></canvas>
+  <div id="tip" hidden></div>
+</section>
+<aside id="side">
+  <header>
+    <h1>Project Visualize</h1>
+    <p id="meta" class="muted">読み込み中…</p>
+  </header>
+
+  <fieldset>
+    <legend>モード</legend>
+    <div class="seg">
+      <button id="preset-art">美術</button>
+      <button id="preset-change">変更把握</button>
+    </div>
+    <input id="t" type="range" min="0" max="1" step="0.01" aria-label="美術から変更把握までの度合い">
+    <div class="ends"><span>美術</span><span>変更把握</span></div>
+    <label class="row"><span>束ね</span><input id="beta" type="range" min="0" max="1" step="0.01"><output id="beta-out"></output></label>
+    <label><input id="flow" type="checkbox"> 呼び出しの向きを流して見せる</label>
+  </fieldset>
+
+  <fieldset>
+    <legend>絞り込み</legend>
+    <p id="focus-info"></p>
+    <div class="row">
+      <span>段数</span>
+      <div class="seg">
+        <button data-hops="0">0</button>
+        <button data-hops="1">1</button>
+        <button data-hops="2">2</button>
+      </div>
+      <span></span>
+    </div>
+    <label class="row"><span>上限</span><input id="budget" type="range" min="20" max="400" step="10"><output id="budget-out"></output></label>
+    <label class="row"><span>ハブ</span><input id="hub" type="range" min="0" max="60" step="1"><span></span></label>
+    <p id="hub-out" class="muted"></p>
+    <input id="search" type="search" placeholder="関数名で起点を選ぶ">
+    <div id="search-results"></div>
+    <button id="clear-selection">起点を差分に戻す</button>
+  </fieldset>
+
+  <fieldset>
+    <legend>凡例</legend>
+    <div id="legend"></div>
+  </fieldset>
+
+  <fieldset>
+    <legend>データ</legend>
+    <p id="stats"></p>
+    <label class="file-input">別の graph.json を開く<input id="file" type="file" accept=".json,application/json"></label>
+  </fieldset>
+</aside>
+<script type="module" src="./project-visualize/main.js"></script>
+</body>
+</html>
