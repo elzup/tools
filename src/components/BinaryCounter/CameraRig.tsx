@@ -1,22 +1,24 @@
 import { useThree } from '@react-three/fiber'
 import { useEffect } from 'react'
 import * as THREE from 'three'
-import { BLOCK_PITCH_X } from './parts'
+import { PANEL_PITCH_X } from './dimensions'
 
-export type ViewName = 'front' | 'back'
+export type ViewName = 'front' | 'oblique'
 export type ViewRequest = { name: ViewName; revision: number }
 
-const VIEW_DIRECTIONS: Record<ViewName, THREE.Vector3> = {
-  front: new THREE.Vector3(0.08, 0.22, 1),
-  // 真後ろのピニオンと欠け歯車の噛み合いが見える斜め上から
-  back: new THREE.Vector3(-0.5, 0.75, -1),
+type View = { direction: THREE.Vector3; margin: number }
+
+const VIEWS: Record<ViewName, View> = {
+  front: { direction: new THREE.Vector3(0.06, 0.2, 1), margin: 1.12 },
+  // レバーが左隣の板の上端を奥へ押すところが見える右斜め上から。
+  // 手前の右端が遠近で大きく写るので、正面より引いて収める
+  oblique: { direction: new THREE.Vector3(0.6, 0.65, 1), margin: 1.45 },
 }
 
-const TARGET = new THREE.Vector3(0, -0.1, 0)
-/** ブロックの外に支柱とハンドルがはみ出すぶん */
-const FRAME_EXTRA_WIDTH = 1.3
+const TARGET = new THREE.Vector3(0, -0.12, 0)
+/** 板の外に支柱・レバー・つまみがはみ出すぶん */
+const FRAME_EXTRA_WIDTH = 1
 const DEVICE_HEIGHT = 1.7
-const FIT_MARGIN = 1.12
 const DEG = Math.PI / 180
 
 type Controls = { target: THREE.Vector3; update: () => void }
@@ -38,15 +40,17 @@ export const CameraRig = ({
   useEffect(() => {
     if (!(camera instanceof THREE.PerspectiveCamera)) return
     const halfTan = Math.tan((camera.fov * DEG) / 2)
-    const deviceWidth = bits * BLOCK_PITCH_X + FRAME_EXTRA_WIDTH
+    const deviceWidth = bits * PANEL_PITCH_X + FRAME_EXTRA_WIDTH
     const aspect = width / Math.max(1, height)
+    const { direction, margin } = VIEWS[view.name]
     const distance =
       Math.max(
         DEVICE_HEIGHT / 2 / halfTan,
         deviceWidth / 2 / (halfTan * aspect)
-      ) * FIT_MARGIN
-    const direction = VIEW_DIRECTIONS[view.name].clone().normalize()
-    camera.position.copy(TARGET).addScaledVector(direction, distance)
+      ) * margin
+    camera.position
+      .copy(TARGET)
+      .addScaledVector(direction.clone().normalize(), distance)
     camera.lookAt(TARGET)
     controls?.target.copy(TARGET)
     controls?.update()

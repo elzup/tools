@@ -250,14 +250,14 @@ export const PAGE_META: Record<string, PageMeta> = {
   // --- ComputerScience
   '/binary-counter': {
     description:
-      '木のブロックを欠け歯車と伝達ピニオンで回し、桁上がりで 2 進数を数える機構の 3D 再現',
+      '表 0・裏 1 の木の板が裏返り、重力で倒れたレバーが隣の板を押して桁上がりする 2 進カウンターの 3D 再現',
     tags: [
       '2 進数',
       'バイナリ',
       'カウンター',
       '桁上がり',
-      '歯車',
       '機構',
+      '重力',
       '3D',
     ],
   },

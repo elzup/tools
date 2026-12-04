@@ -1,6 +1,6 @@
-import { QUARTER_TURN, easeInOut } from './mechanism'
+import { easeInOut } from './mechanism'
 
-/** ハンドルの動き。base 回ぶん押し終え、いま base+1 回目を phase (0..1) まで押している */
+/** 右端の板の動き。base 回ぶん押し終え、いま base+1 回目を phase (0..1) まで押している */
 export type Motion = {
   readonly base: number
   readonly phase: number
@@ -9,6 +9,12 @@ export type Motion = {
   /** 1 秒あたりのカウント数 */
   readonly speed: number
 }
+
+/**
+ * 1 回の押下のうち、板が裏返るのに使う割合。
+ * 残りの時間で、1 → 0 になった板のレバーが重力で垂れる (押し終えてから垂れるので後に回す)
+ */
+export const FLIP_SHARE = 0.75
 
 export const initialMotion = (speed: number): Motion => ({
   base: 0,
@@ -32,7 +38,7 @@ export const stepMotion = (
   const phase = motion.phase + dt * motion.speed
   if (phase < 1) return { motion: { ...motion, phase }, hasSettled: false }
   const base = motion.base + 1
-  // 連続運転中は余りを次の回に持ち越し、速くしても回転が途切れないようにする
+  // 連続運転中は余りを次の回に持ち越し、速くしても動きが途切れないようにする
   const carry = base < goal(motion) ? Math.min(phase - 1, 0.99) : 0
   return { motion: { ...motion, base, phase: carry }, hasSettled: true }
 }
@@ -58,5 +64,12 @@ export const jumpTo = (motion: Motion, count: number): Motion => ({
   isAuto: false,
 })
 
-export const crankAngleOf = (motion: Motion) =>
-  (motion.base + easeInOut(motion.phase)) * QUARTER_TURN
+/** 右端の板が何カウントぶん回ったか (途中は小数) */
+export const countOf = (motion: Motion) =>
+  motion.base + easeInOut(Math.min(motion.phase / FLIP_SHARE, 1))
+
+/** 裏返し終えた後、レバーが垂れていく進み具合。裏返し中と停止中は null */
+export const dropProgressOf = (motion: Motion) =>
+  motion.phase > FLIP_SHARE
+    ? (motion.phase - FLIP_SHARE) / (1 - FLIP_SHARE)
+    : null

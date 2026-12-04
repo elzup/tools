@@ -4,38 +4,42 @@ import { type MutableRefObject, useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { CameraRig, type ViewRequest } from './CameraRig'
 import {
-  MESH_PSI,
-  PINION_DISTANCE,
-  blockAngles,
-  isMeshing,
-  pinionAngle,
-} from './mechanism'
-import { type Motion, crankAngleOf, isMoving, stepMotion } from './motion'
+  LEVER_ARM,
+  LEVER_TAIL,
+  LEVER_THICKNESS,
+  LEVER_WIDTH,
+  PANEL_HEIGHT,
+  PANEL_THICKNESS,
+  PANEL_WIDTH,
+  leverOverhang,
+  leverPin,
+  leverReach,
+  panelX,
+} from './dimensions'
+import { isPushing, leverAngles, panelAngles } from './mechanism'
 import {
-  BLOCK_GAP,
-  BLOCK_SIZE,
-  BLOCK_WIDTH,
-  GEAR_LAYER,
-  PINION_LENGTH,
-  blockX,
-  createDigitTexture,
-  createEndGrainTexture,
-  createFullGearGeometry,
-  createPinionGeometry,
-  createSectorGearGeometry,
-} from './parts'
+  type Motion,
+  countOf,
+  dropProgressOf,
+  isMoving,
+  stepMotion,
+} from './motion'
+import { createDigitTexture, createEndGrainTexture } from './parts'
 
 const DEG = Math.PI / 180
-const PINION_Y = PINION_DISTANCE * Math.cos(MESH_PSI * DEG)
-const PINION_Z = PINION_DISTANCE * Math.sin(MESH_PSI * DEG)
-/** ブロックの角が回る半径 (√2/2) より下に台を置く */
-const BASE_TOP = -0.78
-const BASE_THICKNESS = 0.14
-const POST_MARGIN = 0.16
-const POST_THICKNESS = 0.14
-const CRANK_LENGTH = 0.55
-const SEE_THROUGH_OPACITY = 0.22
-const CARRY_GLOW = 0.9
+/** 垂れたレバーの先が回っても当たらない高さに台を置く */
+const BASE_TOP = -(leverReach + 0.12)
+const BASE_THICKNESS = 0.12
+const BASE_DEPTH = 1.5
+/** 左端の板のレバーは左へはみ出すので、左の支柱はそのぶん離す */
+const LEFT_POST_MARGIN = leverOverhang + 0.09
+const RIGHT_POST_MARGIN = 0.1
+const POST_THICKNESS = 0.12
+const POST_TOP = PANEL_HEIGHT / 2 + 0.05
+const POST_DEPTH = 0.4
+const ROD_RADIUS = 0.03
+const KNOB_LENGTH = 0.32
+const PUSH_GLOW = 1.1
 /** OrbitControls のドラッグを押下と取り違えないための移動量 (px) */
 const CLICK_TOLERANCE_PX = 6
 /** タブ復帰直後などの長いフレームで一気に何カウントも進まないよう上限を置く */
@@ -46,19 +50,19 @@ type Materials = ReturnType<typeof createMaterials>
 const createMaterials = () => {
   const wood = (map: THREE.Texture) =>
     new THREE.MeshStandardMaterial({ map, roughness: 0.78 })
-  const endGrain = wood(createEndGrainTexture(7))
+  const edge = wood(createEndGrainTexture(7))
   return {
-    // BoxGeometry の面順: +x, -x, +y, -y, +z, -z。θ = 0 で +z (正面) が 0
-    block: [
-      endGrain,
-      endGrain,
-      wood(createDigitTexture(1, false, 3)),
-      wood(createDigitTexture(1, false, 5)),
+    // BoxGeometry の面順: +x, -x, +y, -y, +z, -z。θ = 0 で +z (表) が正面
+    panel: [
+      edge,
+      edge,
+      edge,
+      edge,
       wood(createDigitTexture(0, false, 1)),
-      wood(createDigitTexture(0, true, 9)),
+      wood(createDigitTexture(1, true, 9)),
     ],
     frame: new THREE.MeshStandardMaterial({
-      color: '#9a6431',
+      color: '#a8723a',
       roughness: 0.85,
     }),
     brass: new THREE.MeshStandardMaterial({
@@ -66,95 +70,81 @@ const createMaterials = () => {
       metalness: 0.7,
       roughness: 0.35,
     }),
-    darkBrass: new THREE.MeshStandardMaterial({
-      color: '#8c6a2a',
-      metalness: 0.6,
-      roughness: 0.45,
-    }),
   }
 }
 
 const disposeMaterials = (materials: Materials) => {
-  const all = [
-    ...materials.block,
-    materials.frame,
-    materials.brass,
-    materials.darkBrass,
-  ]
-  all.forEach((material) => {
+  const all = [...new Set(materials.panel), materials.frame, materials.brass]
+  for (const material of all) {
     material.map?.dispose()
     material.dispose()
-  })
+  }
 }
 
-const createPinionMaterial = () =>
+/** 焦げ茶の木のレバー。左隣を押している間だけ光らせる */
+const createLeverMaterial = () =>
   new THREE.MeshStandardMaterial({
-    color: '#c49a3c',
-    metalness: 0.7,
-    roughness: 0.35,
+    color: '#4a2a14',
+    roughness: 0.7,
     emissive: '#ff7a1a',
     emissiveIntensity: 0,
   })
 
 type MechanismProps = {
   bits: number
-  isSeeThrough: boolean
   motionRef: MutableRefObject<Motion>
   revision: number
   onSettled: (count: number) => void
   onPush: () => void
 }
 
+/** ピンを中心に回るレバー。角度 0 で板の外 (-y) へ垂れ、90 で左 (-x) へ倒れる */
+const Lever = ({
+  material,
+  brass,
+  leverRef,
+}: {
+  material: THREE.Material
+  brass: THREE.Material
+  leverRef: (node: THREE.Group | null) => void
+}) => (
+  <group position={[leverPin.x, leverPin.y, leverPin.z]} ref={leverRef}>
+    <mesh material={material} position={[0, -(LEVER_ARM - LEVER_TAIL) / 2, 0]}>
+      <boxGeometry
+        args={[LEVER_WIDTH, LEVER_ARM + LEVER_TAIL, LEVER_THICKNESS]}
+      />
+    </mesh>
+    <mesh material={brass} rotation={[Math.PI / 2, 0, 0]}>
+      <cylinderGeometry args={[0.018, 0.018, LEVER_THICKNESS + 0.04, 10]} />
+    </mesh>
+  </group>
+)
+
 const Mechanism = ({
   bits,
-  isSeeThrough,
   motionRef,
   revision,
   onSettled,
   onPush,
 }: MechanismProps) => {
   const invalidate = useThree((state) => state.invalidate)
-  const blockRefs = useRef<(THREE.Group | null)[]>([])
-  const pinionRefs = useRef<(THREE.Group | null)[]>([])
-  const crankRef = useRef<THREE.Group>(null)
+  const panelRefs = useRef<(THREE.Group | null)[]>([])
+  const leverRefs = useRef<(THREE.Group | null)[]>([])
+  const knobRef = useRef<THREE.Group>(null)
 
   const materials = useMemo(createMaterials, [])
-  const geometries = useMemo(
-    () => ({
-      sector: createSectorGearGeometry(),
-      full: createFullGearGeometry(),
-      pinion: createPinionGeometry(),
-    }),
-    []
-  )
-  const pinionMaterials = useMemo(
-    () => Array.from({ length: bits - 1 }, createPinionMaterial),
+  const leverMaterials = useMemo(
+    () => Array.from({ length: bits }, createLeverMaterial),
     [bits]
   )
 
   useEffect(() => () => disposeMaterials(materials), [materials])
   useEffect(
     () => () => {
-      for (const geometry of Object.values(geometries)) geometry.dispose()
+      for (const material of leverMaterials) material.dispose()
     },
-    [geometries]
+    [leverMaterials]
   )
-  useEffect(
-    () => () => {
-      for (const material of pinionMaterials) material.dispose()
-    },
-    [pinionMaterials]
-  )
-
-  useEffect(() => {
-    materials.block.forEach((material) => {
-      material.transparent = isSeeThrough
-      material.opacity = isSeeThrough ? SEE_THROUGH_OPACITY : 1
-      material.depthWrite = !isSeeThrough
-      material.needsUpdate = true
-    })
-    invalidate()
-  }, [isSeeThrough, materials, invalidate])
 
   // revision は +1 やリセットなど、Canvas の外で motion を書き換えたことの合図
   useEffect(() => {
@@ -166,21 +156,24 @@ const Mechanism = ({
       motionRef.current,
       Math.min(delta, MAX_FRAME_SECONDS)
     )
-    motionRef.current = stepped.motion
-    if (stepped.hasSettled) onSettled(stepped.motion.base)
+    const motion = stepped.motion
+    motionRef.current = motion
+    if (stepped.hasSettled) onSettled(motion.base)
 
-    const angles = blockAngles(crankAngleOf(stepped.motion), bits)
+    const angles = panelAngles(countOf(motion), bits)
+    const levers = leverAngles(angles, motion.base, dropProgressOf(motion))
     angles.forEach((angle, index) => {
-      const group = blockRefs.current[index]
-      if (group) group.rotation.x = angle * DEG
+      // 上端が奥へ倒れる向き = three.js の x 回転では負
+      const panel = panelRefs.current[index]
+      if (panel) panel.rotation.x = -angle * DEG
+      const lever = leverRefs.current[index]
+      if (lever) lever.rotation.z = -levers[index] * DEG
+      const hasNeighbor = index < bits - 1
+      leverMaterials[index].emissiveIntensity =
+        hasNeighbor && isPushing(angle) ? PUSH_GLOW : 0
     })
-    pinionMaterials.forEach((material, index) => {
-      const group = pinionRefs.current[index]
-      if (group) group.rotation.x = pinionAngle(angles[index + 1]) * DEG
-      material.emissiveIntensity = isMeshing(angles[index]) ? CARRY_GLOW : 0
-    })
-    if (crankRef.current) crankRef.current.rotation.x = angles[0] * DEG
-    if (isMoving(stepped.motion)) invalidate()
+    if (knobRef.current) knobRef.current.rotation.x = -angles[0] * DEG
+    if (isMoving(motion)) invalidate()
   })
 
   const handleClick = (event: ThreeEvent<MouseEvent>) => {
@@ -189,122 +182,72 @@ const Mechanism = ({
     onPush()
   }
 
-  const leftEdge = blockX(bits - 1, bits) - BLOCK_WIDTH / 2
-  const rightEdge = blockX(0, bits) + BLOCK_WIDTH / 2
-  const leftPostX = leftEdge - POST_MARGIN - POST_THICKNESS / 2
-  const rightPostX = rightEdge + POST_MARGIN + POST_THICKNESS / 2
+  const leftEdge = panelX(bits - 1, bits) - PANEL_WIDTH / 2
+  const rightEdge = panelX(0, bits) + PANEL_WIDTH / 2
+  const leftPostX = leftEdge - LEFT_POST_MARGIN - POST_THICKNESS / 2
+  const rightPostX = rightEdge + RIGHT_POST_MARGIN + POST_THICKNESS / 2
+  const centerX = (leftPostX + rightPostX) / 2
   const frameWidth = rightPostX - leftPostX + POST_THICKNESS
-  const postTop = 0.3
-  const postHeight = postTop - BASE_TOP
-  const rodLength = frameWidth
+  const postHeight = POST_TOP - BASE_TOP
 
   return (
     <group onClick={handleClick}>
-      {Array.from({ length: bits }, (_, index) => (
+      {leverMaterials.map((leverMaterial, index) => (
         <group
-          key={`block-${index}`}
-          position={[blockX(index, bits), 0, 0]}
+          key={`panel-${index}`}
+          position={[panelX(index, bits), 0, 0]}
           ref={(node) => {
-            blockRefs.current[index] = node
+            panelRefs.current[index] = node
           }}
         >
-          <mesh material={materials.block}>
-            <boxGeometry args={[BLOCK_WIDTH, BLOCK_SIZE, BLOCK_SIZE]} />
+          <mesh material={materials.panel}>
+            <boxGeometry args={[PANEL_WIDTH, PANEL_HEIGHT, PANEL_THICKNESS]} />
           </mesh>
-          <mesh
-            geometry={geometries.sector}
-            material={materials.darkBrass}
-            position={[-BLOCK_WIDTH / 2 - GEAR_LAYER, 0, 0]}
-            rotation={[0, Math.PI / 2, 0]}
-          />
-          {index > 0 && (
-            <mesh
-              geometry={geometries.full}
-              material={materials.brass}
-              position={[BLOCK_WIDTH / 2, 0, 0]}
-              rotation={[0, Math.PI / 2, 0]}
-            />
-          )}
-        </group>
-      ))}
-
-      {pinionMaterials.map((material, index) => (
-        <group
-          key={`pinion-${index}`}
-          position={[
-            blockX(index, bits) -
-              BLOCK_WIDTH / 2 -
-              BLOCK_GAP +
-              (BLOCK_GAP - PINION_LENGTH) / 2,
-            PINION_Y,
-            PINION_Z,
-          ]}
-          ref={(node) => {
-            pinionRefs.current[index] = node
-          }}
-        >
-          <mesh
-            geometry={geometries.pinion}
-            material={material}
-            rotation={[0, Math.PI / 2, 0]}
+          <Lever
+            material={leverMaterial}
+            brass={materials.brass}
+            leverRef={(node) => {
+              leverRefs.current[index] = node
+            }}
           />
         </group>
       ))}
 
-      {/* 軸 2 本: ブロックの軸と、伝達ピニオンが空転する固定軸 */}
+      {/* 全部の板が通る 1 本の軸。右端の板だけつまみと一緒に回り、他は空転する */}
       <mesh
         material={materials.brass}
-        position={[(leftPostX + rightPostX) / 2, 0, 0]}
+        position={[centerX, 0, 0]}
         rotation={[0, 0, Math.PI / 2]}
       >
-        <cylinderGeometry args={[0.035, 0.035, rodLength, 12]} />
-      </mesh>
-      <mesh
-        material={materials.darkBrass}
-        position={[(leftPostX + rightPostX) / 2, PINION_Y, PINION_Z]}
-        rotation={[0, 0, Math.PI / 2]}
-      >
-        <cylinderGeometry args={[0.025, 0.025, rodLength, 10]} />
+        <cylinderGeometry args={[ROD_RADIUS, ROD_RADIUS, frameWidth, 12]} />
       </mesh>
 
-      {/* 台と左右の支柱 */}
       <mesh
         material={materials.frame}
-        position={[
-          (leftPostX + rightPostX) / 2,
-          BASE_TOP - BASE_THICKNESS / 2,
-          -0.25,
-        ]}
+        position={[centerX, BASE_TOP - BASE_THICKNESS / 2, 0]}
       >
-        <boxGeometry args={[frameWidth, BASE_THICKNESS, 1.7]} />
+        <boxGeometry args={[frameWidth, BASE_THICKNESS, BASE_DEPTH]} />
       </mesh>
       {[leftPostX, rightPostX].map((x) => (
         <mesh
           key={`post-${x}`}
           material={materials.frame}
-          position={[x, BASE_TOP + postHeight / 2, -0.3]}
+          position={[x, BASE_TOP + postHeight / 2, 0]}
         >
-          <boxGeometry args={[POST_THICKNESS, postHeight, 1.3]} />
+          <boxGeometry args={[POST_THICKNESS, postHeight, POST_DEPTH]} />
         </mesh>
       ))}
 
-      {/* 右端のハンドル。最下位ブロックと一緒に回る */}
+      {/* 右端のつまみ。最下位の板に固定されている */}
       <group
-        position={[rightPostX + POST_THICKNESS / 2 + 0.06, 0, 0]}
-        ref={crankRef}
+        position={[rightPostX + POST_THICKNESS / 2 + 0.05, 0, 0]}
+        ref={knobRef}
       >
         <mesh material={materials.brass} rotation={[0, 0, Math.PI / 2]}>
-          <cylinderGeometry args={[0.16, 0.16, 0.06, 24]} />
+          <cylinderGeometry args={[0.13, 0.13, 0.06, 24]} />
         </mesh>
-        <mesh material={materials.brass} position={[0.02, CRANK_LENGTH / 2, 0]}>
-          <boxGeometry args={[0.05, CRANK_LENGTH, 0.09]} />
-        </mesh>
-        <mesh
-          material={materials.darkBrass}
-          position={[0.12, CRANK_LENGTH, 0]}
-          rotation={[0, 0, Math.PI / 2]}
-        >
-          <cylinderGeometry args={[0.05, 0.05, 0.22, 12]} />
+        <mesh material={materials.brass} position={[0.03, KNOB_LENGTH / 2, 0]}>
+          <boxGeometry args={[0.05, KNOB_LENGTH, 0.08]} />
         </mesh>
       </group>
     </group>
@@ -327,7 +270,7 @@ export const BinaryCounterScene = ({ view, ...props }: SceneProps) => (
     <OrbitControls
       makeDefault
       enablePan={false}
-      minDistance={2.5}
+      minDistance={2}
       maxDistance={20}
     />
     <CameraRig bits={props.bits} view={view} />

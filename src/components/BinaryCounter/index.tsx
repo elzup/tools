@@ -1,13 +1,4 @@
-import {
-  Box,
-  Button,
-  FormControlLabel,
-  Paper,
-  Slider,
-  Stack,
-  Switch,
-  Typography,
-} from '@mui/material'
+import { Box, Button, Paper, Slider, Stack, Typography } from '@mui/material'
 import { useCallback, useRef, useState } from 'react'
 import type { ViewName, ViewRequest } from './CameraRig'
 import { type Motion, initialMotion, jumpTo, pushOnce, setAuto } from './motion'
@@ -16,7 +7,8 @@ import { BinaryCounterScene } from './Scene'
 const DEFAULT_BITS = 8
 const MIN_BITS = 3
 const MAX_BITS = 10
-const DEFAULT_SPEED = 1.5
+/** 押しているところを目で追える速さ */
+const DEFAULT_SPEED = 1
 
 const toBinary = (value: number, bits: number) =>
   value.toString(2).padStart(bits, '0')
@@ -24,32 +16,37 @@ const toBinary = (value: number, bits: number) =>
 const Description = () => (
   <Stack spacing={1}>
     <Typography variant="body2">
-      木のブロックは軸まわりに 0 / 1 / 0 / 1 の 4
-      面を持ち、右端のハンドルで最下位のブロックを 1 カウントにつき 90°
-      回します。上位桁への桁上がりは歯車だけで伝わります。
+      各桁は、表に 0、裏に 1 を焼き付けた板です。板は全部 1
+      本の横軸に通してあり、右端のつまみで最下位の板を 1 カウントにつき 180°
+      (上端が奥へ倒れる向きに) 裏返します。
     </Typography>
     <Typography variant="body2" component="ul" sx={{ pl: 2, m: 0 }}>
       <li>
-        ブロック左面の欠け歯車は、90° の区間 2 か所 (向かい合わせ)
-        にだけ歯があります。
+        1 の面の左上の角に、ピン 1
+        本で留めた焦げ茶のレバーがあります。ピンは重心からずれているので、レバーは重力で向きを変えます。
       </li>
       <li>
-        ブロックの真後ろに、枠に固定した軸で空転する伝達ピニオンがあります。欠け歯車の歯がピニオンの前を通るのは、面が
-        1 → 0 に変わる回転のときだけです。
+        板が 1 を見せている (レバーが上)
+        と、レバーは左へ倒れて左隣の板の手前に張り出します。0 を見せている
+        (レバーが下) と真下に垂れ、自分の板の幅に収まります。
       </li>
       <li>
-        ピニオンは常に左隣のブロック右面の全周歯車と噛み合っていて、送られた角度だけ左隣を回します。歯数
-        12 : 8 : 12 なので、左隣もちょうど 90°
-        回ります。噛み合っている間はピニオンが光ります。
+        1 → 0
+        に裏返るとき、張り出したレバーが左隣の板の上端を奥へ押し、左隣も一緒に
+        180°
+        裏返ります。これが桁上がりで、部品同士は押しているだけです。押している間はレバーが光ります。
+      </li>
+      <li>
+        0 → 1 のときはレバーが垂れていて隣に届かないので、何も押しません。
       </li>
     </Typography>
     <Typography variant="body2" color="text.secondary">
-      同じ軸で回るブロック同士が直接押し合うだけでは、相対的な角度しか効かないので
-      「1 → 0 のときだけ送る」動きを作れません。そのため、枠に固定した部品
-      (ピニオンの軸)
-      を経由させています。各ブロックの角度は、ハンドルの累積角から
-      「ピニオンの前を通過した歯の弧の長さ」を桁ごとに順に計算して求めます。
-      実機なら休止中のピニオンを止めるロックが要りますが、ここでは省いています。
+      同じ軸で回る板同士では相対的な角度しか効かないので、固い突起だけでは「1 →
+      0
+      のときだけ押す」動きを作れません。板が上を向いているか下を向いているかを、重力で向きが変わるレバーが見分けています。押された板は押した板と同じ角度だけ回るので、1
+      が続いている桁はまとめて一緒に裏返ります。構造は Hackaday の記事 「A
+      Nibble And A Half Of Wooden Bits」(2018)
+      で紹介された木製カウンターに倣っています。
     </Typography>
   </Stack>
 )
@@ -59,7 +56,6 @@ const BinaryCounter = () => {
   const [speed, setSpeed] = useState(DEFAULT_SPEED)
   const [count, setCount] = useState(0)
   const [isAuto, setIsAuto] = useState(false)
-  const [isSeeThrough, setIsSeeThrough] = useState(false)
   const [revision, setRevision] = useState(0)
   const [view, setView] = useState<ViewRequest>({ name: 'front', revision: 0 })
   const motionRef = useRef<Motion>(initialMotion(DEFAULT_SPEED))
@@ -106,7 +102,6 @@ const BinaryCounter = () => {
       >
         <BinaryCounterScene
           bits={bits}
-          isSeeThrough={isSeeThrough}
           motionRef={motionRef}
           revision={revision}
           view={view}
@@ -128,7 +123,7 @@ const BinaryCounter = () => {
           </Typography>
           <Typography sx={{ fontSize: 20 }}>= {shown}</Typography>
           <Typography variant="body2" color="text.secondary">
-            ハンドルを回した回数 {count}
+            右端の板を裏返した回数 {count}
           </Typography>
         </Stack>
         <Stack direction="row" spacing={1} sx={{ mt: 2, flexWrap: 'wrap' }}>
@@ -182,21 +177,12 @@ const BinaryCounter = () => {
               onChange={(_, value) => setBits(value as number)}
             />
           </Box>
-          <FormControlLabel
-            control={
-              <Switch
-                checked={isSeeThrough}
-                onChange={(event) => setIsSeeThrough(event.target.checked)}
-              />
-            }
-            label="ブロックを透かして歯車を見る"
-          />
           <Stack direction="row" spacing={1}>
             <Button size="small" onClick={() => look('front')}>
               正面から
             </Button>
-            <Button size="small" onClick={() => look('back')}>
-              後ろから (ピニオン)
+            <Button size="small" onClick={() => look('oblique')}>
+              斜め上から (レバー)
             </Button>
           </Stack>
         </Stack>
