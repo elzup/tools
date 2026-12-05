@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   cycleHasTie,
+  dieType,
   distinctCount,
   duel,
   duelMatrix,
@@ -146,5 +147,46 @@ describe('parseFaces', () => {
   it('小数や 1 面だけは受け付けない', () => {
     expect(parseFaces('1.5, 2')).toBeNull()
     expect(parseFaces('3')).toBeNull()
+  })
+  it('d20 まで読み、21 面は受け付けない', () => {
+    expect(parseFaces(Array(20).fill(1).join(','))).toHaveLength(20)
+    expect(parseFaces(Array(21).fill(1).join(','))).toBeNull()
+  })
+})
+
+describe('種類を混ぜたプリセット', () => {
+  // すくみの矢印を A から順に約分した分数で並べる
+  const cycleFractions = (id: string) => {
+    const matrix = duelMatrix(preset(id))
+    const cycle = findCycle(matrix)
+    if (!cycle) throw new Error(`${id} がすくみになっていない`)
+    return cycle.map((e) =>
+      fraction(matrix[e.from][e.to].win, matrix[e.from][e.to].total)
+    )
+  }
+
+  it.each([
+    ['mixed-4', 'd4 d6 d8 d12', ['2/3', '2/3', '2/3', '2/3']],
+    ['mixed-5', 'd4 d20 d6 d8 d12', ['3/4', '2/3', '2/3', '2/3', '2/3']],
+    ['mixed-3', 'd6 d20 d12', ['19/30', '29/48', '11/18']],
+    ['lopsided', 'd4 d6 d20 d8', ['3/4', '3/4', '23/32', '17/32']],
+  ] as const)('%s は %s で矢印が %j', (id, types, fractions) => {
+    expect(preset(id).map(dieType).join(' ')).toBe(types)
+    expect(cycleFractions(id)).toEqual(fractions)
+  })
+
+  it('d20 を混ぜた 3 すくみは 6 面だけの最強 7/12 を超える', () => {
+    const matrix = duelMatrix(preset('mixed-3'))
+    const cycle = findCycle(matrix)
+    expect(Math.min(...(cycle ?? []).map((e) => e.p))).toBeGreaterThan(7 / 12)
+  })
+
+  it('4 本の勝率の平均は 3/4 を超えない (1 周すると A > A になるため)', () => {
+    for (const p of PRESETS.filter((x) => x.dice.length === 4)) {
+      const cycle = findCycle(duelMatrix(p.dice))
+      if (!cycle) continue
+      const mean = cycle.reduce((s, e) => s + e.p, 0) / cycle.length
+      expect(mean, p.id).toBeLessThanOrEqual(3 / 4)
+    }
   })
 })

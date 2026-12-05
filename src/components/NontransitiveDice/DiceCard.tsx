@@ -2,7 +2,7 @@ import { IconButton, TextField } from '@mui/material'
 import { FaTimes } from 'react-icons/fa'
 import styled from 'styled-components'
 
-import { DIE_NAMES, parseFaces } from './dice'
+import { DIE_NAMES, dieType, parseFaces } from './dice'
 
 type Props = {
   index: number
@@ -18,7 +18,10 @@ export const DiceCard = (p: Props) => {
   return (
     <Card style={{ borderColor: p.color }}>
       <Head style={{ background: p.color }}>
-        <span>{DIE_NAMES[p.index]}</span>
+        <span>
+          {DIE_NAMES[p.index]}
+          {faces && <Type>{dieType(faces)}</Type>}
+        </span>
         {p.canRemove && (
           <IconButton
             size="small"
@@ -33,7 +36,11 @@ export const DiceCard = (p: Props) => {
           </IconButton>
         )}
       </Head>
-      <Faces>
+      <Faces
+        style={{
+          gridTemplateColumns: `repeat(${columnsFor(faces?.length ?? 6)}, 1fr)`,
+        }}
+      >
         {(faces ?? []).map((v, i) => (
           <Face key={i} style={{ borderColor: p.color }}>
             {v}
@@ -50,12 +57,16 @@ export const DiceCard = (p: Props) => {
         value={p.text}
         onChange={(e) => p.onChange(e.target.value)}
         error={faces === null}
-        helperText={faces === null ? '整数を 2〜12 個、カンマ区切り' : ' '}
+        helperText={faces === null ? '整数を 2〜20 個、カンマ区切り' : ' '}
         inputProps={{ 'aria-label': `${DIE_NAMES[p.index]} の目` }}
       />
     </Card>
   )
 }
+
+// 面数で割り切れる列数にして、d8 は 4×2・d20 は 5×4 のように端数の行を作らない
+const columnsFor = (n: number) =>
+  n % 6 === 0 ? 6 : n % 5 === 0 ? 5 : n % 4 === 0 ? 4 : 6
 
 const sumOf = (faces: readonly number[]) => faces.reduce((a, b) => a + b, 0)
 
@@ -91,9 +102,15 @@ const Head = styled.div`
   font-size: 18px;
 `
 
+const Type = styled.span`
+  margin-left: 6px;
+  font-size: 12px;
+  font-weight: normal;
+  opacity: 0.9;
+`
+
 const Faces = styled.div`
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
   gap: 4px;
   padding: 0 8px;
   min-height: 24px;

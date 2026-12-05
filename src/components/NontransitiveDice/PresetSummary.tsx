@@ -4,6 +4,7 @@ import styled from 'styled-components'
 
 import {
   cycleHasTie,
+  dieType,
   distinctCount,
   duelMatrix,
   findCycle,
@@ -20,6 +21,13 @@ const sumText = (dice: readonly (readonly number[])[]) => {
   return sums.every((s) => s === sums[0]) ? `全部 ${sums[0]}` : 'ばらばら'
 }
 
+const typesText = (dice: readonly (readonly number[])[]) => {
+  const types = dice.map(dieType)
+  return types.every((t) => t === types[0])
+    ? `${types[0]} だけ`
+    : types.join('・')
+}
+
 const summarize = () =>
   PRESETS.map((p) => {
     const matrix = duelMatrix(p.dice)
@@ -28,6 +36,7 @@ const summarize = () =>
     const d = weakest ? matrix[weakest.from][weakest.to] : null
     return {
       ...p,
+      types: typesText(p.dice),
       cycleText: cycle ? `${p.dice.length} すくみ` : 'すくまない',
       kinds: distinctCount(p.dice),
       sums: sumText(p.dice),
@@ -44,16 +53,24 @@ export const PresetSummary = ({ onLoad }: Props) => {
         デモ一覧
       </Typography>
       <Typography variant="body2" sx={{ mb: 1 }}>
-        どれも 6
-        面で、条件に合う組み合わせを総当たりし、いちばん弱い矢印が最も強くなったものを載せている。値の種類は、引き分け無しなら
+        条件に合う組み合わせを探し、いちばん弱い矢印が最も強くなったものを載せている。値の種類は、引き分け無しなら
         3 すくみで 5 種、4 すくみで 6
         種より減らせない。等差のように左右対称な目は、平均の大小で勝ち越しが決まるのですくまない。
+      </Typography>
+      <Typography variant="body2" sx={{ mb: 1 }}>
+        勝率には上限がある。4 すくみの矢印を 4 本とも 2/3
+        より強くすることは、面数や目をどう選んでもできない (6
+        面の最初の組がもう上限)。4 個を同時に振っても A &gt; B &gt; C &gt; D
+        &gt; A が全部成り立つことはないので、4 本の勝率の平均も 75%
+        を超えない。面数を混ぜて強くなるのは 3 すくみで、6 面だけなら 7/12
+        止まりのところを上限 61.8% に近づけられる。
       </Typography>
       <Scroll>
         <Table>
           <thead>
             <tr>
               <th>デモ</th>
+              <th>面数</th>
               <th>すくみ</th>
               <th>値の種類</th>
               <th>合計</th>
@@ -65,7 +82,7 @@ export const PresetSummary = ({ onLoad }: Props) => {
             {GROUPS.map((group) => (
               <Fragment key={group}>
                 <tr>
-                  <GroupCell colSpan={6}>{GROUP_LABELS[group]}</GroupCell>
+                  <GroupCell colSpan={7}>{GROUP_LABELS[group]}</GroupCell>
                 </tr>
                 {rows
                   .filter((r) => r.group === group)
@@ -76,6 +93,7 @@ export const PresetSummary = ({ onLoad }: Props) => {
                           {r.label}
                         </Button>
                       </td>
+                      <td>{r.types}</td>
                       <td>{r.cycleText}</td>
                       <td>{r.kinds} 種</td>
                       <td>{r.sums}</td>

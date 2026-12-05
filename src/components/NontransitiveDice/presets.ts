@@ -1,6 +1,6 @@
 import type { Faces } from './dice'
 
-export type PresetGroup = 'basic' | 'fewer' | 'feature'
+export type PresetGroup = 'basic' | 'mixed' | 'fewer' | 'feature'
 
 export type Preset = {
   id: string
@@ -13,13 +13,19 @@ export type Preset = {
 
 export const GROUP_LABELS: Record<PresetGroup, string> = {
   basic: '基本',
+  mixed: 'サイコロの種類を混ぜる',
   fewer: '数字の種類を減らす',
   feature: '数字の並びに特徴を付ける',
 }
 
+/** 同じ目を n 面ぶん (d20 を手で 20 個書かないため) */
+const faces = (v: number, n: number) => Array.from({ length: n }, () => v)
+
 // 「最少の種類」は scripts/nontransitive-dice-search.ts、
 // 「特徴」の組は scripts/nontransitive-dice-themes.ts の総当たりで、
-// 最も弱い矢印の勝ち数が最大になったものを採っている
+// 最も弱い矢印の勝ち数が最大になったものを採っている。
+// 「種類を混ぜる」組は scripts/nontransitive-dice-mixed.ts の焼きなましで見つけ、
+// 勝ち負けが変わらない範囲で値をまとめて読みやすくしている
 export const PRESETS: Preset[] = [
   {
     id: 'four-7',
@@ -42,6 +48,54 @@ export const PRESETS: Preset[] = [
       [1, 4, 4, 4, 4, 4],
       [3, 3, 3, 3, 3, 6],
       [2, 2, 2, 5, 5, 5],
+    ],
+  },
+  {
+    id: 'mixed-4',
+    group: 'mixed',
+    label: 'd4・d6・d8・d12',
+    note: '面数が全部違う 4 すくみ。どの矢印も 2/3 で、これが 4 すくみの上限。最初の 4 すくみと目の出る割合が同じなので勝率も同じになる',
+    dice: [
+      [1, 1, 5, 5],
+      [0, 0, 4, 4, 4, 4],
+      faces(3, 8),
+      [...faces(2, 8), ...faces(6, 4)],
+    ],
+  },
+  {
+    id: 'mixed-5',
+    group: 'mixed',
+    label: 'd4〜d20 の 5 すくみ',
+    note: 'TRPG の 5 種類で 1 周する。A → B だけ 3/4 で、残りは全部 2/3',
+    dice: [
+      faces(4, 4),
+      [...faces(3, 15), ...faces(5, 5)],
+      [2, 2, 2, 2, 8, 8],
+      [...faces(1, 4), ...faces(7, 4)],
+      [...faces(0, 4), ...faces(6, 8)],
+    ],
+  },
+  {
+    id: 'mixed-3',
+    group: 'mixed',
+    label: 'd6・d20・d12 の 3 すくみ',
+    note: '6 面だけの 3 すくみは 7/12 (58%) が最強。d20 の 1 面だけの当たりを使うと 29/48 (60%) まで上がる (上限は 61.8%)',
+    dice: [
+      [0, 0, 3, 3, 3, 3],
+      [...faces(2, 19), 5],
+      [...faces(1, 7), ...faces(4, 5)],
+    ],
+  },
+  {
+    id: 'lopsided',
+    group: 'mixed',
+    label: '1 本を捨てて 3 本を強く',
+    note: 'D → A を 17/32 (53%) とほぼ五分にする代わりに、残り 3 本を 3/4 前後まで上げる。4 本の勝率の平均は 75% を超えられない',
+    dice: [
+      [0, 4, 4, 4],
+      faces(3, 6),
+      [...faces(2, 15), ...faces(6, 5)],
+      [...faces(1, 5), ...faces(5, 3)],
     ],
   },
   {

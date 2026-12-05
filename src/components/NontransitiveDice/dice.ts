@@ -8,7 +8,8 @@ export type Edge = { from: number; to: number; p: number }
 export const DIE_NAMES = ['A', 'B', 'C', 'D', 'E', 'F'] as const
 export const MAX_DICE = DIE_NAMES.length
 const MIN_FACES = 2
-const MAX_FACES = 12
+// d20 まで書けるようにする (TRPG のサイコロ d4 / d6 / d8 / d10 / d12 / d20 を混ぜて試す)
+const MAX_FACES = 20
 
 export const duel = (a: Faces, b: Faces): Duel => {
   const count = (cmp: (x: number, y: number) => boolean) =>
@@ -75,6 +76,9 @@ export const findCycle = (matrix: Duel[][]): Edge[] | null => {
   const best = cycles.reduce((a, b) => (weakest(b) > weakest(a) ? b : a))
   return best.map(({ from, to, p }) => ({ from, to, p }))
 }
+
+/** 面数の呼び名 (6 面 → "d6") */
+export const dieType = (faces: Faces) => `d${faces.length}`
 
 export const parseFaces = (text: string): number[] | null => {
   const parts = text.split(/[\s,、]+/).filter((s) => s !== '')

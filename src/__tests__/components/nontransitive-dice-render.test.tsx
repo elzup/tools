@@ -21,6 +21,15 @@ describe('NontransitiveDice render', () => {
     expect(screen.getByText(/7\/12 で勝つ/)).toBeTruthy()
   })
 
+  test('面数の違うサイコロを混ぜたプリセットで d20 の札が出る', () => {
+    render(<NontransitiveDice />)
+    fireEvent.click(
+      screen.getAllByRole('button', { name: 'd4〜d20 の 5 すくみ' })[0]
+    )
+    expect(screen.getByText('d20')).toBeTruthy()
+    expect(screen.getByText(/A → B → C → D → E → A/)).toBeTruthy()
+  })
+
   test('目を普通のサイコロにするとすくみが崩れる', () => {
     render(<NontransitiveDice />)
     const input = screen.getByLabelText('A の目')
