@@ -19,7 +19,10 @@ const WIDE = 4
 const EthernetStrip = ({ frame, sel }: { frame: Frame; sel: Selection }) => {
   const eth = frame.layers.find((l) => l.id === 'eth')
   if (!eth) return null
-  const payload = frame.bytes.length - eth.byteLength - 4
+  const upper = frame.layers.filter((l) => l.id !== 'eth' && l.id !== 'pad')
+  const pad = frame.layers.find((l) => l.id === 'pad')
+  const payload = upper.reduce((s, l) => s + l.byteLength, 0)
+  const padField = pad?.fields[0]
   const cells: Cell[] = [
     {
       key: 'pre',
@@ -50,10 +53,23 @@ const EthernetStrip = ({ frame, sel }: { frame: Frame; sel: Selection }) => {
       key: 'payload',
       name: 'Payload',
       bytes: payload,
-      value: `IPv${frame.ipVersion} パケット`,
-      color: LAYER_COLOR.ip,
+      value: `${upper[0]?.title ?? ''} 以下`,
+      color: LAYER_COLOR[upper[0]?.id ?? 'ip'],
       grow: WIDE,
     },
+    ...(padField
+      ? [
+          {
+            key: padField.id,
+            name: 'Pad',
+            bytes: padField.bits / 8,
+            value: '00…',
+            color: LAYER_COLOR.pad,
+            fieldId: padField.id,
+            grow: 2,
+          },
+        ]
+      : []),
     {
       key: 'fcs',
       name: 'FCS',
@@ -129,7 +145,8 @@ const EthernetStrip = ({ frame, sel }: { frame: Frame; sel: Selection }) => {
         </Typography>
         <Typography
           variant="caption"
-          sx={{ flex: '12 1 0', textAlign: 'center' }}
+          // 詰め物もキャプチャには見える (Wireshark では Padding と表示される)
+          sx={{ flex: `${12 + (padField ? 2 : 0)} 1 0`, textAlign: 'center' }}
         >
           ← キャプチャ (Wireshark 等) で見える範囲 →
         </Typography>

@@ -23,6 +23,12 @@ export const packBits = (fields: BitField[]): Uint8Array => {
   )
 }
 
+export const bytesToBigInt = (b: Uint8Array): bigint =>
+  b.reduce<bigint>((a, x) => (a << 8n) | BigInt(x), 0n)
+
+export const asciiBytes = (s: string): Uint8Array =>
+  Uint8Array.from(s, (c) => c.charCodeAt(0))
+
 export const concat = (...parts: Uint8Array[]): Uint8Array =>
   Uint8Array.from(parts.flatMap((p) => Array.from(p)))
 

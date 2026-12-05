@@ -1,4 +1,5 @@
 import {
+  Box,
   Paper,
   Table,
   TableBody,
@@ -18,6 +19,9 @@ const bitsLabel = (f: Field) =>
 
 // 層ごとの表を縦に並べたとき列の位置が揃うよう、説明以外の列幅を固定する
 const HEAD = { fontWeight: 700, whiteSpace: 'nowrap' } as const
+// 狭い画面では 4 列だと役割が横スクロールの先に追いやられるので、長さと役割をフィールド名の下に畳む
+const WIDE_ONLY = { display: { xs: 'none', md: 'table-cell' } } as const
+const NARROW_ONLY = { display: { xs: 'block', md: 'none' } } as const
 
 const FieldTable = ({ fields, sel }: { fields: Field[]; sel: Selection }) => (
   <TableContainer component={Paper} variant="outlined">
@@ -25,11 +29,13 @@ const FieldTable = ({ fields, sel }: { fields: Field[]; sel: Selection }) => (
       <TableHead>
         <TableRow>
           <TableCell sx={{ ...HEAD, width: { md: 190 } }}>フィールド</TableCell>
-          <TableCell sx={{ ...HEAD, width: { md: 72 } }}>長さ</TableCell>
+          <TableCell sx={{ ...HEAD, ...WIDE_ONLY, width: { md: 72 } }}>
+            長さ
+          </TableCell>
           <TableCell sx={{ ...HEAD, width: { md: 200 } }}>
             サンプルの値
           </TableCell>
-          <TableCell sx={HEAD}>役割</TableCell>
+          <TableCell sx={{ ...HEAD, ...WIDE_ONLY }}>役割</TableCell>
         </TableRow>
       </TableHead>
       <TableBody>
@@ -48,14 +54,36 @@ const FieldTable = ({ fields, sel }: { fields: Field[]; sel: Selection }) => (
             >
               <TableCell sx={{ fontWeight: 700, whiteSpace: 'nowrap' }}>
                 {f.name}
+                <Box
+                  component="span"
+                  sx={{
+                    ...NARROW_ONLY,
+                    fontWeight: 400,
+                    color: 'text.secondary',
+                  }}
+                >
+                  {bitsLabel(f)}
+                </Box>
+                <Box
+                  component="span"
+                  sx={{
+                    ...NARROW_ONLY,
+                    fontWeight: 400,
+                    fontSize: 13,
+                    mt: 0.5,
+                    whiteSpace: 'normal',
+                  }}
+                >
+                  {f.desc}
+                </Box>
               </TableCell>
-              <TableCell sx={{ whiteSpace: 'nowrap' }}>
+              <TableCell sx={{ ...WIDE_ONLY, whiteSpace: 'nowrap' }}>
                 {bitsLabel(f)}
               </TableCell>
               <TableCell sx={{ fontFamily: 'monospace', fontSize: 12 }}>
                 {f.show}
               </TableCell>
-              <TableCell sx={{ fontSize: 13, minWidth: { xs: 220, md: 260 } }}>
+              <TableCell sx={{ ...WIDE_ONLY, fontSize: 13, minWidth: 260 }}>
                 {f.desc}
               </TableCell>
             </TableRow>

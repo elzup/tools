@@ -371,8 +371,8 @@ export const routings: RoutingGroup[] = [
     routings: [
       {
         icon: faNetworkWired,
-        label: 'NTP パケット構造',
-        path: '/ntp-packet',
+        label: 'パケット構造',
+        path: '/packet-structure',
       },
       {
         icon: faToggleOn,
@@ -606,7 +606,7 @@ export const secretRoutings: RoutingGroup[] = [
 const recentPaths = [
   '/binary-counter',
   '/nontransitive-dice',
-  '/ntp-packet',
+  '/packet-structure',
   '/launch-orbit',
   '/ratio-cropper',
   '/wasm-library-distribution',

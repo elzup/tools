@@ -1,7 +1,7 @@
 import { Box, Paper, Typography, alpha } from '@mui/material'
 import { PHY } from './frame'
 import { LAYER_COLOR } from './parts'
-import type { Frame, LayerId } from './types'
+import type { Frame, Layer } from './types'
 
 type Bar = {
   from: number
@@ -14,122 +14,108 @@ type Bar = {
 
 type Row = { label: string; bars: Bar[] }
 
+const sumLength = (layers: Layer[]) =>
+  layers.reduce((s, l) => s + l.byteLength, 0)
+
 const buildRows = (frame: Frame): Row[] => {
   const pre = PHY.preamble + PHY.sfd
-  const frameLen = frame.bytes.length
-  const byId = (id: LayerId) => frame.layers.find((l) => l.id === id)
-  const eth = byId('eth')
-  const ip = byId('ip')
-  const udp = byId('udp')
-  const ntp = byId('ntp')
-  if (!eth || !ip || !udp || !ntp) return []
   const at = (offset: number) => pre + offset
-  const ipTotal = frameLen - eth.byteLength - 4
-  const udpTotal = udp.byteLength + ntp.byteLength
-  return [
-    {
-      label: 'L7 NTP',
-      bars: [
-        {
-          from: at(ntp.byteOffset),
-          len: ntp.byteLength,
-          label: `NTP ${ntp.byteLength}`,
-          color: LAYER_COLOR.ntp,
-          isSolid: true,
-        },
-      ],
-    },
-    {
-      label: 'L4 UDP',
-      bars: [
-        {
-          from: at(udp.byteOffset),
-          len: udp.byteLength,
-          label: `UDP ${udp.byteLength}`,
-          color: LAYER_COLOR.udp,
-          isSolid: true,
-        },
-        {
-          from: at(ntp.byteOffset),
-          len: ntp.byteLength,
-          label: `データ ${ntp.byteLength}`,
-          color: LAYER_COLOR.udp,
-          isSolid: false,
-        },
-      ],
-    },
-    {
-      label: `L3 IPv${frame.ipVersion}`,
-      bars: [
-        {
-          from: at(ip.byteOffset),
-          len: ip.byteLength,
-          label: `IP ${ip.byteLength}`,
-          color: LAYER_COLOR.ip,
-          isSolid: true,
-        },
-        {
-          from: at(udp.byteOffset),
-          len: udpTotal,
-          label: `ペイロード ${udpTotal}`,
-          color: LAYER_COLOR.ip,
-          isSolid: false,
-        },
-      ],
-    },
-    {
-      label: 'L2 Ethernet',
-      bars: [
-        {
-          from: at(0),
-          len: eth.byteLength,
-          label: `Eth ${eth.byteLength}`,
-          color: LAYER_COLOR.eth,
-          isSolid: true,
-        },
-        {
-          from: at(ip.byteOffset),
-          len: ipTotal,
-          label: `ペイロード ${ipTotal}`,
-          color: LAYER_COLOR.eth,
-          isSolid: false,
-        },
-        {
-          from: at(frameLen - 4),
-          len: 4,
-          label: 'FCS',
-          color: LAYER_COLOR.eth,
-          isSolid: true,
-        },
-      ],
-    },
-    {
-      label: 'L1 物理',
-      bars: [
-        {
-          from: 0,
-          len: pre,
-          label: `前置 ${pre}`,
-          color: LAYER_COLOR.phy,
-          isSolid: true,
-        },
-        {
-          from: pre,
-          len: frameLen,
-          label: `フレーム ${frameLen}`,
-          color: LAYER_COLOR.phy,
-          isSolid: false,
-        },
-        {
-          from: pre + frameLen,
-          len: PHY.ifg,
-          label: `間隔 ${PHY.ifg}`,
-          color: LAYER_COLOR.phy,
-          isSolid: true,
-        },
-      ],
-    },
-  ]
+  const frameLen = frame.bytes.length
+  const [eth, ...rest] = frame.layers.filter((l) => l.id !== 'pad')
+  const pad = frame.layers.find((l) => l.id === 'pad')
+  const color = (l: Layer) => LAYER_COLOR[l.id]
+
+  // 上の層から順に: 自分のヘッダ (塗り) + 上から預かった中身 (点線)
+  const upperRows = rest.map((l, i) => {
+    const inner = rest.slice(i + 1)
+    const innerLen = sumLength(inner)
+    const bars: Bar[] = [
+      {
+        from: at(l.byteOffset),
+        len: l.byteLength,
+        label: `${l.title} ${l.byteLength}`,
+        color: color(l),
+        isSolid: true,
+      },
+      ...(innerLen > 0
+        ? [
+            {
+              from: at(inner[0].byteOffset),
+              len: innerLen,
+              label: `中身 ${innerLen}`,
+              color: color(l),
+              isSolid: false,
+            },
+          ]
+        : []),
+    ]
+    return { label: `${l.osi} ${l.title}`, bars }
+  })
+  const restLen = sumLength(rest)
+  const ethRow: Row = {
+    label: 'L2 Ethernet',
+    bars: [
+      {
+        from: at(0),
+        len: eth.byteLength,
+        label: `Eth ${eth.byteLength}`,
+        color: color(eth),
+        isSolid: true,
+      },
+      {
+        from: at(eth.byteLength),
+        len: restLen,
+        label: `中身 ${restLen}`,
+        color: color(eth),
+        isSolid: false,
+      },
+      ...(pad
+        ? [
+            {
+              from: at(pad.byteOffset),
+              len: pad.byteLength,
+              label: `詰め物 ${pad.byteLength}`,
+              color: LAYER_COLOR.pad,
+              isSolid: true,
+            },
+          ]
+        : []),
+      {
+        from: at(frameLen - 4),
+        len: 4,
+        label: 'FCS',
+        color: color(eth),
+        isSolid: true,
+      },
+    ],
+  }
+  const phyRow: Row = {
+    label: 'L1 物理',
+    bars: [
+      {
+        from: 0,
+        len: pre,
+        label: `前置 ${pre}`,
+        color: LAYER_COLOR.phy,
+        isSolid: true,
+      },
+      {
+        from: pre,
+        len: frameLen,
+        label: `フレーム ${frameLen}`,
+        color: LAYER_COLOR.phy,
+        isSolid: false,
+      },
+      {
+        from: pre + frameLen,
+        len: PHY.ifg,
+        label: `間隔 ${PHY.ifg}`,
+        color: LAYER_COLOR.phy,
+        isSolid: true,
+      },
+    ],
+  }
+  return [...[...upperRows].reverse(), ethRow, phyRow]
 }
 
 /** 横幅 = バイト数。上の層の 1 ブロックが、下の層では「中身」として包まれていく様子 */

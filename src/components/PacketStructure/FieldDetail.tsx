@@ -15,7 +15,17 @@ const BitView = ({ field, frame }: { field: Field; frame: Frame }) => {
   const [from, to] = byteRange(field)
   const color = LAYER_COLOR[field.layer]
   return (
-    <Box sx={{ fontFamily: 'monospace', fontSize: 14, my: 1 }}>
+    // 4 byte ぶん (32bit) はスマホの幅に収まらないので、byte の切れ目で折り返す
+    <Box
+      sx={{
+        fontFamily: 'monospace',
+        fontSize: 14,
+        my: 1,
+        display: 'flex',
+        flexWrap: 'wrap',
+        rowGap: 0.5,
+      }}
+    >
       {Array.from({ length: to - from }, (_, k) => {
         const byte = frame.bytes[from + k]
         return (

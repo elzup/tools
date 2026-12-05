@@ -7,20 +7,32 @@ import {
   TableContainer,
   TableHead,
   TableRow,
-  ToggleButton,
-  ToggleButtonGroup,
   Typography,
   alpha,
 } from '@mui/material'
 import type { ReactNode } from 'react'
-import type { Direction, IpVersion, LayerId } from './types'
+import type { IpVersion, LayerId, Protocol } from './types'
 
 export const LAYER_COLOR: Record<LayerId | 'phy', string> = {
   phy: '#8a8a8a',
   eth: '#3f7cac',
+  arp: '#3d9a62',
   ip: '#3d9a62',
+  icmp: '#2b8a9a',
   udp: '#cc7a1f',
+  tcp: '#cc7a1f',
   ntp: '#9156a6',
+  dns: '#9156a6',
+  dhcp: '#9156a6',
+  http: '#9156a6',
+  tls: '#9156a6',
+  vxlan: '#9156a6',
+  'in-eth': '#3f7cac',
+  'in-ip': '#3d9a62',
+  'in-icmp': '#2b8a9a',
+  'q-ip': '#3d9a62',
+  'q-icmp': '#2b8a9a',
+  pad: '#8a8a8a',
 }
 
 export type Emphasis = 'none' | 'hover' | 'selected'
@@ -120,35 +132,10 @@ export const DocTable = ({
   </TableContainer>
 )
 
-export const SampleSwitch = ({
-  direction,
-  ipVersion,
-  onDirection,
-  onIpVersion,
-}: {
-  direction: Direction
+export type Sample = {
+  protocol: Protocol
+  /** 何通目か (0 始まり) */
+  step: number
+  /** 選んだ IP バージョン。選べないプロトコルでは表示側で読み替える */
   ipVersion: IpVersion
-  onDirection: (d: Direction) => void
-  onIpVersion: (v: IpVersion) => void
-}) => (
-  <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', mb: 2 }}>
-    <ToggleButtonGroup
-      size="small"
-      exclusive
-      value={direction}
-      onChange={(_, v: Direction | null) => v && onDirection(v)}
-    >
-      <ToggleButton value="request">リクエスト (client → server)</ToggleButton>
-      <ToggleButton value="response">レスポンス (server → client)</ToggleButton>
-    </ToggleButtonGroup>
-    <ToggleButtonGroup
-      size="small"
-      exclusive
-      value={ipVersion}
-      onChange={(_, v: IpVersion | null) => v && onIpVersion(v)}
-    >
-      <ToggleButton value={4}>IPv4</ToggleButton>
-      <ToggleButton value={6}>IPv6</ToggleButton>
-    </ToggleButtonGroup>
-  </Box>
-)
+}

@@ -261,17 +261,27 @@ export const PAGE_META: Record<string, PageMeta> = {
       '3D',
     ],
   },
-  '/ntp-packet': {
+  '/packet-structure': {
     description:
-      'NTP パケットと UDP / IP / Ethernet の構造をビット図と hex dump で対応づけて表示',
+      'NTP・DNS・DHCP・HTTP・TLS・ping・traceroute・ARP・NDP・VXLAN のパケットを Ethernet からアプリ層までビット図と hex dump で分解',
     tags: [
       'ネットワーク',
-      'NTP',
       'パケット',
+      'プロトコル',
+      'NTP',
+      'DNS',
+      'TCP',
       'UDP',
+      'ICMP',
+      'ARP',
       'IP',
       'Ethernet',
-      '時刻同期',
+      'DHCP',
+      'HTTP',
+      'TLS',
+      'traceroute',
+      'NDP',
+      'VXLAN',
     ],
   },
   '/react-render-demo': {
