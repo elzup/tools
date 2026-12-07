@@ -39,6 +39,7 @@ import {
   faFan,
   faFaucet,
   faFeatherAlt,
+  faFilter,
   faFingerprint,
   faFont,
   faGaugeHigh,
@@ -370,6 +371,11 @@ export const routings: RoutingGroup[] = [
     label: 'ComputerScience',
     routings: [
       {
+        icon: faFilter,
+        label: 'ブルームフィルタ',
+        path: '/bloom-filter',
+      },
+      {
         icon: faNetworkWired,
         label: 'パケット構造',
         path: '/packet-structure',
@@ -604,6 +610,7 @@ export const secretRoutings: RoutingGroup[] = [
 
 // 新規ページを追加したらここの先頭にも path を足す (Recent セクション用、カテゴリと重複表示可)
 const recentPaths = [
+  '/bloom-filter',
   '/binary-counter',
   '/nontransitive-dice',
   '/packet-structure',
@@ -612,7 +619,6 @@ const recentPaths = [
   '/wasm-library-distribution',
   '/particle-life',
   '/react-render-demo',
-  '/secretary-problem',
 ]
 
 const flatRoutings = [...routings, ...secretRoutings].flatMap(
