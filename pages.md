@@ -52,6 +52,7 @@
 | key-event-master.tsx         | ComputerScience | キーイベントデモ                                                     |                                                | 現在           | \*  | キーボードイベント                  | 4    |
 | mermaid-ui.tsx               | ComputerScience | Mermaid UI - ダイアグラム生成                                        | mermaid                                        | **レガシー**   | \*  | 図表生成                            | 6    |
 | float-precision.tsx          | Math            | 浮動小数点の有効桁数を体験的に学べるデモ                             | @mui, styled-components                        | 現在           |     | 教育・体験型                        | 6    |
+| secretary-problem.tsx        | Math            | 秘書問題の 1/e 則が評価ノイズでどう崩れるかを見送り率ごとに試行する   | @mui                                           | 現在           | \*  | 共通乱数法, 理論値と比較            | 7    |
 | wasm-calc-bench.tsx          | ComputerScience | 入力した四則演算式を JS / Wasm で 10^n 回実行して速度を比較          | @mui, WebAssembly                              | 現在           | \*  | 動的 Wasm 生成・交互順中央値計測    | 7    |
 | strobe.tsx                   | Physics         | ストロボ効果(回転が止まって見える)体験                               | @mui, styled-components                        | 現在           | \*  | 教育・体験型/canvas                 | 6    |
 | seatbelt.tsx                 | Physics         | シートベルト慣性ロック(ELR ウェビング感応)のドラッグ体験             | @mui, styled-components                        | 現在           | \*  | 教育・体験型/canvas                 | 6    |

@@ -48,6 +48,7 @@ import {
   faSpider,
   faStairs,
   faStroopwafel,
+  faUserTie,
   faWandSparkles,
   faWater,
   faWindowMinimize,
@@ -224,6 +225,11 @@ export const routings: RoutingGroup[] = [
         icon: faRing,
         label: '3本の釘と糸の輪',
         path: '/nail-loop-curve',
+      },
+      {
+        icon: faUserTie,
+        label: '秘書問題 (評価ノイズ)',
+        path: '/secretary-problem',
       },
     ],
   },
@@ -501,6 +507,7 @@ export const secretRoutings: RoutingGroup[] = [
 
 // 新規ページを追加したらここの先頭にも path を足す (Recent セクション用、カテゴリと重複表示可)
 const recentPaths = [
+  '/secretary-problem',
   '/wasm-calc-bench',
   '/tesla-valve',
   '/pi-carpet',
