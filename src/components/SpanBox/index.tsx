@@ -17,6 +17,7 @@ import {
   FaPlus,
   FaRedo,
   FaRetweet,
+  FaRobot,
   FaTimes,
   FaTrash,
   FaUndo,
@@ -25,7 +26,16 @@ import styled from 'styled-components'
 import { combineAll, recordOnChange, recordOnInterval } from '../../lib/history'
 import { useHistory } from '../../utils/useHistory'
 import { useLocalStorage } from '../../utils/useLocalStorage'
+import { AgentPromptPanel } from './AgentPromptPanel'
+import { FormatIssueList } from './FormatIssueList'
+import {
+  type Breakpoint,
+  type ParseIssue,
+  formatSpanBox,
+  parseSpanBox,
+} from './format'
 import { HistoryPanel } from './HistoryPanel'
+import { extractLayoutText } from './prompt'
 
 type SpanBoxBlock = {
   id: string
@@ -73,10 +83,6 @@ const maxRows = 64
 const defaultCellSize = 32
 const minCellSize = 12
 const maxCellSize = 64
-
-// Share 行: 「ラベル  X,Y  WxH  #color」(ラベルに空白可、末尾から確定的に解釈)
-const SHARE_LINE_RE =
-  /^(.*?)\s+(\d+),(\d+)\s+(\d+)x(\d+)\s+(#[0-9a-fA-F]{3,8})\s*$/
 
 const colorPalette = [
   // Reds / Pinks
@@ -279,6 +285,12 @@ const SpanBox = () => {
     blocks[0]?.id ?? initialBlocks[0].id,
   ])
   const [shareDraft, setShareDraft] = useState<string | null>(null)
+  const [formatIssues, setFormatIssues] = useState<ParseIssue[]>([])
+  // @bp (ブレークポイント別の上書き)。現状は TEXT / AI 経由でのみ編集する
+  const [breakpoints, setBreakpoints] = useLocalStorage<Breakpoint[]>(
+    'spanbox:breakpoints',
+    []
+  )
   const [dragAction, setDragAction] = useState<DragAction | null>(null)
   // Inspector の表示設定 (永続化)
   const [paletteOpen, setPaletteOpen] = useLocalStorage(
@@ -289,11 +301,11 @@ const SpanBox = () => {
   // 表示中は SidePanel | Board | Inspector の 3 カラム (Board がプレビュー役)。
   // スマホではサイドパネルと Board のトグル切替になる。
   const [sidePanel, setSidePanel] = useLocalStorage<
-    'none' | 'text' | 'blocks' | 'history'
+    'none' | 'text' | 'blocks' | 'history' | 'ai'
   >('spanbox:sidePanel', 'none')
   const panelOpen = sidePanel !== 'none'
   // 同じパネルをもう一度押したら閉じる
-  const toggleSidePanel = (panel: 'text' | 'blocks' | 'history') =>
+  const toggleSidePanel = (panel: 'text' | 'blocks' | 'history' | 'ai') =>
     setSidePanel((current) => (current === panel ? 'none' : panel))
   // レイヤー一覧のドラッグ並び替え中の id
   const [dragLayerId, setDragLayerId] = useState<string | null>(null)
@@ -434,42 +446,45 @@ const SpanBox = () => {
     setSelectedLine(null)
   }
 
+  // 形式の正本は docs/spanbox-format.md (spanbox v1)
   const generateShareText = (blocks: SpanBoxBlock[]) =>
-    blocks
-      .map(
-        (b) =>
-          `${b.label.padEnd(8)} ${b.x + 1},${b.y + 1}  ${b.width}x${b.height}  ${b.color}`
-      )
-      .join('\n')
+    formatSpanBox({
+      grid: { cols: gridColumns, rows: gridRows },
+      blocks,
+      breakpoints,
+    })
 
   const copyShareText = useCallback(async () => {
     await navigator.clipboard.writeText(generateShareText(blocks))
-  }, [blocks])
+  }, [blocks, gridColumns, gridRows, breakpoints])
 
-  // Share テキストを直接編集 → 各行をパースしてブロックへ逆反映する。
-  // 行頭から「ラベル X,Y WxH #color」。不正な行は無視し、最低1行有効なときだけ反映。
+  // TEXT を直接編集 → パースしてブロック・グリッド・@bp へ逆反映する。
+  // 不正な行は捨てずに行番号付きで表示し、有効な基本ブロックが 1 つ以上あるときだけ反映。
   const handleShareChange = (text: string) => {
     setShareDraft(text)
-    const parsed: SpanBoxBlock[] = []
-    for (const line of text.split('\n')) {
-      const m = line.match(SHARE_LINE_RE)
-      if (!m) continue
-      const [, label, xs, ys, ws, hs, color] = m
-      const width = clamp(Number(ws), minBlockSize, gridColumns)
-      const height = clamp(Number(hs), minBlockSize, gridRows)
-      // ID は行位置で既存ブロックを引き継ぎ、新規行は採番する
-      const id = blocks[parsed.length]?.id ?? `block-${nextIdRef.current++}`
-      parsed.push({
-        id,
-        label: label.trim(),
-        color,
-        width,
-        height,
-        x: clamp(Number(xs) - 1, 0, gridColumns - width),
-        y: clamp(Number(ys) - 1, 0, gridRows - height),
-      })
+    // AI の返答をそのまま貼られても ```spanbox ブロックの中身だけ読む
+    const { doc, issues } = parseSpanBox(extractLayoutText(text), {
+      fallbackGrid: { cols: gridColumns, rows: gridRows },
+      gridLimits: {
+        minCols: minColumns,
+        maxCols: maxColumns,
+        minRows,
+        maxRows,
+      },
+    })
+    setFormatIssues(issues)
+    if (doc.blocks.length === 0) return
+    // ID と lock は行位置で既存ブロックから引き継ぎ、新規行は採番する
+    const parsed: SpanBoxBlock[] = doc.blocks.map((b, index) => ({
+      ...b,
+      id: blocks[index]?.id ?? `block-${nextIdRef.current++}`,
+      ...(blocks[index]?.locked ? { locked: true } : {}),
+    }))
+    if (doc.grid) {
+      setGridColumns(doc.grid.cols)
+      setGridRows(doc.grid.rows)
     }
-    if (parsed.length === 0) return
+    setBreakpoints(doc.breakpoints)
     setBlocks(parsed)
     setSelectedIds((prev) => {
       const valid = prev.filter((id) => parsed.some((p) => p.id === id))
@@ -866,6 +881,15 @@ const SpanBox = () => {
             <FaHistory />
             <span>HIST</span>
           </ActivityButton>
+          <ActivityButton
+            type="button"
+            $active={sidePanel === 'ai'}
+            onClick={() => toggleSidePanel('ai')}
+            title="AI 用プロンプト"
+          >
+            <FaRobot />
+            <span>AI</span>
+          </ActivityButton>
         </ActivityBar>
         {sidePanel === 'text' && (
           <SidePanel>
@@ -902,6 +926,25 @@ const SpanBox = () => {
               }}
               onChange={(event) => handleShareChange(event.target.value)}
               spellCheck={false}
+            />
+            <FormatIssueList issues={shareDraft === null ? [] : formatIssues} />
+          </SidePanel>
+        )}
+        {sidePanel === 'ai' && (
+          <SidePanel>
+            <SidePanelHead>
+              <span>AI PROMPT</span>
+              <PanelCloseButton
+                type="button"
+                onClick={() => setSidePanel('none')}
+                title="閉じる"
+              >
+                <FaTimes />
+              </PanelCloseButton>
+            </SidePanelHead>
+            <AgentPromptPanel
+              layoutText={generateShareText(blocks)}
+              onOpenText={() => setSidePanel('text')}
             />
           </SidePanel>
         )}
