@@ -12,6 +12,7 @@ import {
   faAtom,
   faBarcode,
   faBolt,
+  faBorderAll,
   faBowlFood,
   faBowlingBall,
   faBoxOpen,
@@ -214,6 +215,11 @@ export const routings: RoutingGroup[] = [
   {
     label: 'Math',
     routings: [
+      {
+        icon: faBorderAll,
+        label: 'Pleccative表',
+        path: '/pleccative',
+      },
       {
         icon: faDiceFive,
         label: '4 すくみのサイコロ',
@@ -610,6 +616,7 @@ export const secretRoutings: RoutingGroup[] = [
 
 // 新規ページを追加したらここの先頭にも path を足す (Recent セクション用、カテゴリと重複表示可)
 const recentPaths = [
+  '/pleccative',
   '/bloom-filter',
   '/binary-counter',
   '/nontransitive-dice',
@@ -617,8 +624,6 @@ const recentPaths = [
   '/launch-orbit',
   '/ratio-cropper',
   '/wasm-library-distribution',
-  '/particle-life',
-  '/react-render-demo',
 ]
 
 const flatRoutings = [...routings, ...secretRoutings].flatMap(

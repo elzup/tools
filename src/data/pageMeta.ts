@@ -108,6 +108,22 @@ export const PAGE_META: Record<string, PageMeta> = {
     tags: ['開発者向け', 'テキスト', '変換', 'パケット図', 'バイナリ'],
   },
   // --- Math
+  '/pleccative': {
+    description:
+      '正負どちらでもない Pleccative 数の掛け算表エディタ。結合律や準群の機械評価・構造分類ツリー・4^7=16,384通りの絞り込み',
+    tags: [
+      '数学',
+      '代数学',
+      '群論',
+      '可換',
+      '結合律',
+      'モノイド',
+      'フロー図',
+      'Pleccative',
+      '掛け算表',
+      '全数探索',
+    ],
+  },
   '/nontransitive-dice': {
     description:
       'どのサイコロにも勝ち越す別のサイコロがある非推移的サイコロ。勝ち越し表と矢印図、特徴で探した組のデモ',
